@@ -49,7 +49,7 @@ class OrarioTest {
     @Test
     fun `casi condivisi con il backend, campo per campo`() {
         val casi = dati["cases"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(22, casi.size)
+        assertEquals(27, casi.size)
         for (c in casi) {
             val nome = c["name"]!!.jsonPrimitive.content
             val giorno = LocalDate.parse(c["day"]!!.jsonPrimitive.content)
@@ -131,7 +131,15 @@ class OrarioTest {
             righe[0],
         )
         assertEquals("Ingresso dalle 07:30 alle 09:30: un'entrata precedente vale dalle 07:30.", righe[1])
-        assertEquals("Senza pausa, oltre 6 ore di lavoro si tolgono 30 minuti.", righe[3])
+        assertEquals(
+            "Senza pausa, oltre 6 ore di lavoro effettivo si tolgono 30 minuti: il tempo della visita medica non è lavoro, " +
+                "quello di servizio sì.",
+            righe[3],
+        )
+        assertEquals(
+            "lavoro effettivo di 3 h 00 senza la visita medica, non oltre 6 h 00: pausa non dovuta",
+            Nota("pausa_non_dovuta", mapOf("lavoro" to 180, "oltre" to 360)).testo,
+        )
     }
 
     @Test

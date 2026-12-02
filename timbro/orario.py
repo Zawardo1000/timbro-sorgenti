@@ -16,7 +16,10 @@ Regole (valori dell'orario attuale dell'utente come predefiniti):
   presenza e non è mai la pausa. Basta la causale su una delle due timbrature; se non coincidono è un'anomalia. Oggi,
   ancora fuori, conta fino a "now"; un giorno passato senza rientro conta fino all'uscita (anomalia). La causale la
   dichiara chi timbra e si può cambiare dopo: non fa parte della timbratura firmata;
-- senza pausa e oltre no_pause_after_min di lavoro si tolgono no_pause_deduct_min (anche con il tempo fuori);
+- senza pausa e oltre no_pause_after_min di lavoro effettivo si tolgono no_pause_deduct_min. Il tempo fuori per
+  visita medica non è lavoro (permesso, art. 32 CCNL Funzioni Locali 2025-2027), quello di servizio sì: la soglia è
+  quella della pausa obbligatoria (art. 34 CCNL 16.11.2022, "prestazione di lavoro giornaliera"). Se è la visita a
+  tenere il lavoro sotto la soglia, la nota pausa_non_dovuta lo dice; la pausa timbrata conta comunque;
 - saldo = ore valide - dovute del giorno (0 nei giorni senza orario), solo per giornate complete.
 I minuti si contano sulle ore e minuti delle timbrature (i secondi non contano), come sul terminale.
 """
@@ -168,12 +171,15 @@ def compute(marks: list[Mark], schedule: Schedule | None, now: datetime | None =
             anom.append(Note("entrata_tardiva", {"ora": _hm(start), "limite": _hm(_m(schedule.entry_to))}))
 
     worked = sum(max(b - a, 0) for a, b in pairs)
+    medical = 0  # minuti fuori per visita medica: contano nelle ore valide, non nel lavoro effettivo
     pause = pause_counted = None
     for (_, out), (back, _), (_, r_out), (r_in, _) in zip(pairs, pairs[1:], reasons, reasons[1:]):
         gap = max(back - out, 0)
         if r_out or r_in:
             # fuori per servizio o per visita medica: presenza, mai la pausa (anche senza orario)
             worked += gap
+            if (r_out or r_in) == "medical":
+                medical += gap
             adj.append(Note("fuori_in_presenza", {"ora": _hm(out), "durata": gap, "causale": r_out or r_in}))
             if r_out != r_in:
                 anom.append(Note("causale_discordante", {"uscita": _hm(out), "rientro": _hm(back)}))
@@ -191,9 +197,14 @@ def compute(marks: list[Mark], schedule: Schedule | None, now: datetime | None =
                 adj.append(Note("uscita_non_pausa", {"ora": _hm(out), "durata": gap}))
     if out_reason and not is_open:
         anom.append(Note("senza_rientro", {"ora": _hm(pairs[-1][1]), "causale": out_reason}))
-    if schedule and pause is None and worked > schedule.no_pause_after_min:
-        worked -= schedule.no_pause_deduct_min
-        adj.append(Note("pausa_non_fatta", {"tolti": schedule.no_pause_deduct_min, "oltre": schedule.no_pause_after_min}))
+    if schedule and pause is None:
+        effective = worked - medical  # lavoro effettivo: senza la visita medica
+        if effective > schedule.no_pause_after_min:
+            worked -= schedule.no_pause_deduct_min
+            adj.append(Note("pausa_non_fatta",
+                            {"tolti": schedule.no_pause_deduct_min, "oltre": schedule.no_pause_after_min}))
+        elif worked > schedule.no_pause_after_min:
+            adj.append(Note("pausa_non_dovuta", {"lavoro": effective, "oltre": schedule.no_pause_after_min}))
     worked = max(worked, 0)
     return DayResult(
         worked_min=worked,
@@ -228,6 +239,8 @@ def describe(n: Note) -> str:
         "pausa_minima": lambda: f"pausa di {p['durata']}′ conteggiata {p['conteggiata']}′",
         "uscita_non_pausa": lambda: f"uscita delle {p['ora']} (non è la pausa): conta il tempo effettivo, {p['durata']}′",
         "pausa_non_fatta": lambda: f"nessuna pausa con più di {duration(p['oltre'])} di lavoro: tolti {p['tolti']}′",
+        "pausa_non_dovuta": lambda: f"lavoro effettivo di {duration(p['lavoro'])} senza la visita medica, non oltre "
+                                    f"{duration(p['oltre'])}: pausa non dovuta",
         "entrata_tardiva": lambda: f"entrata delle {p['ora']}, dopo il limite delle {p['limite']}",
         "rientro_troppo_presto": lambda: f"rientro dopo {p['durata']}′, prima dei {p['minimo']}′ che la timbratrice "
                                          "accetta",
@@ -272,7 +285,8 @@ def describe_schedule(s: Schedule) -> list[str]:
         f"La pausa inizia tra le {s.pause_from:%H:%M} e le {s.pause_to:%H:%M} e conta almeno {s.pause_counted_min} "
         f"minuti; il rientro è possibile dopo {s.pause_terminal_min} minuti; oltre i {s.pause_counted_min} minuti conta "
         "la durata effettiva.",
-        f"Senza pausa, oltre {s.no_pause_after_min // 60} ore di lavoro si tolgono {s.no_pause_deduct_min} minuti.",
+        f"Senza pausa, oltre {s.no_pause_after_min // 60} ore di lavoro effettivo si tolgono {s.no_pause_deduct_min} "
+        "minuti: il tempo della visita medica non è lavoro, quello di servizio sì.",
         "Le altre uscite contano per il tempo effettivo.",
         "Le uscite di servizio e per visita medica, dichiarate da chi timbra, contano come presenza fino al rientro.",
     ]

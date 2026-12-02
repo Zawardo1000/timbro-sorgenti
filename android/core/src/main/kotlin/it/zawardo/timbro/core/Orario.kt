@@ -35,8 +35,11 @@ import kotlinx.serialization.json.Json
  *   presenza e non è mai la pausa, anche senza orario. Basta la causale su una delle due; se non coincidono è
  *   un'anomalia. Oggi, ancora fuori, conta fino ad "adesso"; un giorno passato senza rientro conta fino all'uscita
  *   (anomalia);
- * - senza pausa e oltre [VersioneOrario.sogliaSenzaPausaMin] di lavoro si tolgono [VersioneOrario.trattenutaSenzaPausaMin]
- *   (anche con il tempo fuori);
+ * - senza pausa e oltre [VersioneOrario.sogliaSenzaPausaMin] di lavoro effettivo si tolgono
+ *   [VersioneOrario.trattenutaSenzaPausaMin]. Il tempo fuori per visita medica non è lavoro (permesso, art. 32 CCNL
+ *   Funzioni Locali 2025-2027), quello di servizio sì: la soglia è quella della pausa obbligatoria (art. 34 CCNL
+ *   16.11.2022, "prestazione di lavoro giornaliera"). Se è la visita a tenere il lavoro sotto la soglia, la nota
+ *   `pausa_non_dovuta` lo dice; la pausa timbrata conta comunque;
  * - saldo = ore valide - dovute del giorno (0 nei giorni senza orario), solo per giornate complete.
  * I minuti si contano su ore e minuti delle timbrature (i secondi non contano), come sul terminale.
  */
@@ -233,6 +236,7 @@ object Ore {
         }
 
         var lavorati = coppie.sumOf { maxOf(it[1] - it[0], 0) }
+        var visita = 0  // minuti fuori per visita medica: contano nelle ore valide, non nel lavoro effettivo
         var pausa: Int? = null
         var pausaConteggiata: Int? = null
         for (i in 0 until coppie.size - 1) {
@@ -245,6 +249,7 @@ object Ore {
             if (causale != null) {
                 // fuori per servizio o per visita medica: presenza, mai la pausa (anche senza orario)
                 lavorati += vuoto
+                if (causale == Causale.VISITA) visita += vuoto
                 correzioni += Nota("fuori_in_presenza", mapOf("ora" to hm(uscita), "durata" to vuoto, "causale" to causale.codice))
                 if (cUscita != cRientro) {
                     anomalie += Nota("causale_discordante", mapOf("uscita" to hm(uscita), "rientro" to hm(rientro)))
@@ -270,12 +275,17 @@ object Ore {
         if (causaleFuori != null && !inCorso) {
             anomalie += Nota("senza_rientro", mapOf("ora" to hm(coppie.last()[1]), "causale" to causaleFuori.codice))
         }
-        if (versione != null && pausa == null && lavorati > versione.sogliaSenzaPausaMin) {
-            lavorati -= versione.trattenutaSenzaPausaMin
-            correzioni += Nota(
-                "pausa_non_fatta",
-                mapOf("tolti" to versione.trattenutaSenzaPausaMin, "oltre" to versione.sogliaSenzaPausaMin),
-            )
+        if (versione != null && pausa == null) {
+            val effettivo = lavorati - visita  // lavoro effettivo: senza la visita medica
+            if (effettivo > versione.sogliaSenzaPausaMin) {
+                lavorati -= versione.trattenutaSenzaPausaMin
+                correzioni += Nota(
+                    "pausa_non_fatta",
+                    mapOf("tolti" to versione.trattenutaSenzaPausaMin, "oltre" to versione.sogliaSenzaPausaMin),
+                )
+            } else if (lavorati > versione.sogliaSenzaPausaMin) {
+                correzioni += Nota("pausa_non_dovuta", mapOf("lavoro" to effettivo, "oltre" to versione.sogliaSenzaPausaMin))
+            }
         }
         lavorati = maxOf(lavorati, 0)
         return EsitoOre(
@@ -310,6 +320,9 @@ object Ore {
             "pausa_minima" -> "pausa di ${p["durata"]}′ conteggiata ${p["conteggiata"]}′"
             "uscita_non_pausa" -> "uscita delle ${p["ora"]} (non è la pausa): conta il tempo effettivo, ${p["durata"]}′"
             "pausa_non_fatta" -> "nessuna pausa con più di ${durata((p["oltre"] as Number).toInt())} di lavoro: tolti ${p["tolti"]}′"
+            "pausa_non_dovuta" ->
+                "lavoro effettivo di ${durata((p["lavoro"] as Number).toInt())} senza la visita medica, non oltre " +
+                    "${durata((p["oltre"] as Number).toInt())}: pausa non dovuta"
             "entrata_tardiva" -> "entrata delle ${p["ora"]}, dopo il limite delle ${p["limite"]}"
             "rientro_troppo_presto" -> "rientro dopo ${p["durata"]}′, prima dei ${p["minimo"]}′ che la timbratrice accetta"
             "uscita_mancante" -> "manca l'uscita dopo l'entrata delle ${p["dopo"]}"
@@ -342,7 +355,8 @@ object Ore {
             "La pausa inizia tra le ${v.pausaDa.format(HHMM)} e le ${v.pausaA.format(HHMM)} e conta almeno " +
                 "${v.pausaConteggiataMin} minuti; il rientro è possibile dopo ${v.rientroMinimoMin} minuti; oltre i " +
                 "${v.pausaConteggiataMin} minuti conta la durata effettiva.",
-            "Senza pausa, oltre ${v.sogliaSenzaPausaMin / 60} ore di lavoro si tolgono ${v.trattenutaSenzaPausaMin} minuti.",
+            "Senza pausa, oltre ${v.sogliaSenzaPausaMin / 60} ore di lavoro effettivo si tolgono ${v.trattenutaSenzaPausaMin} " +
+                "minuti: il tempo della visita medica non è lavoro, quello di servizio sì.",
             "Le altre uscite contano per il tempo effettivo.",
             "Le uscite di servizio e per visita medica, dichiarate da chi timbra, contano come presenza fino al rientro.",
         )

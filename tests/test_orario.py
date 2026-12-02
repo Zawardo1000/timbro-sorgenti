@@ -80,3 +80,8 @@ def test_testi():
                       "uscita per visita medica"]
     assert orario.describe(orario.Note("fuori_in_presenza", {"ora": "10:00", "durata": 60, "causale": "medical"})) == (
         "fuori per visita medica dalle 10:00: 60′ contati come presenza")
+    # gli stessi testi dell'app (android/core OrarioTest)
+    assert orario.describe(orario.Note("pausa_non_dovuta", {"lavoro": 180, "oltre": 360})) == (
+        "lavoro effettivo di 3 h 00 senza la visita medica, non oltre 6 h 00: pausa non dovuta")
+    assert lines[3] == ("Senza pausa, oltre 6 ore di lavoro effettivo si tolgono 30 minuti: il tempo della visita medica "
+                        "non è lavoro, quello di servizio sì.")

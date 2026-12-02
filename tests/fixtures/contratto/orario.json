@@ -609,7 +609,7 @@
       "anomalies": []
     },
     {
-      "name": "visita medica sull'ora di pranzo senza pausa: oltre 6 ore si tolgono comunque 30 minuti",
+      "name": "visita medica sull'ora di pranzo e 6 ore e 30 di lavoro senza pausa: si tolgono comunque 30 minuti",
       "day": "2026-11-04",
       "marks": [
         [
@@ -651,6 +651,243 @@
           "code": "pausa_non_fatta",
           "params": {
             "tolti": 30,
+            "oltre": 360
+          }
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "name": "visita medica lunga, 3 ore di lavoro: pausa non dovuta e niente trattenuta, anche sulla fascia della pausa",
+      "day": "2026-11-04",
+      "marks": [
+        [
+          "in",
+          "08:00"
+        ],
+        [
+          "out",
+          "10:00",
+          "medical"
+        ],
+        [
+          "in",
+          "14:00",
+          "medical"
+        ],
+        [
+          "out",
+          "15:00"
+        ]
+      ],
+      "worked_min": 420,
+      "due_min": 480,
+      "balance_min": -60,
+      "pause_min": null,
+      "pause_counted_min": null,
+      "open": false,
+      "complete": true,
+      "adjustments": [
+        {
+          "code": "fuori_in_presenza",
+          "params": {
+            "ora": "10:00",
+            "durata": 240,
+            "causale": "medical"
+          }
+        },
+        {
+          "code": "pausa_non_dovuta",
+          "params": {
+            "lavoro": 180,
+            "oltre": 360
+          }
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "name": "visita medica e 6 ore esatte di lavoro senza pausa: niente trattenuta",
+      "day": "2026-11-04",
+      "marks": [
+        [
+          "in",
+          "08:00"
+        ],
+        [
+          "out",
+          "10:00",
+          "medical"
+        ],
+        [
+          "in",
+          "12:00",
+          "medical"
+        ],
+        [
+          "out",
+          "16:00"
+        ]
+      ],
+      "worked_min": 480,
+      "due_min": 480,
+      "balance_min": 0,
+      "pause_min": null,
+      "pause_counted_min": null,
+      "open": false,
+      "complete": true,
+      "adjustments": [
+        {
+          "code": "fuori_in_presenza",
+          "params": {
+            "ora": "10:00",
+            "durata": 120,
+            "causale": "medical"
+          }
+        },
+        {
+          "code": "pausa_non_dovuta",
+          "params": {
+            "lavoro": 360,
+            "oltre": 360
+          }
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "name": "visita medica e 6 ore e 1 minuto di lavoro senza pausa: si tolgono 30 minuti",
+      "day": "2026-11-04",
+      "marks": [
+        [
+          "in",
+          "08:00"
+        ],
+        [
+          "out",
+          "10:00",
+          "medical"
+        ],
+        [
+          "in",
+          "12:00",
+          "medical"
+        ],
+        [
+          "out",
+          "16:01"
+        ]
+      ],
+      "worked_min": 451,
+      "due_min": 480,
+      "balance_min": -29,
+      "pause_min": null,
+      "pause_counted_min": null,
+      "open": false,
+      "complete": true,
+      "adjustments": [
+        {
+          "code": "fuori_in_presenza",
+          "params": {
+            "ora": "10:00",
+            "durata": 120,
+            "causale": "medical"
+          }
+        },
+        {
+          "code": "pausa_non_fatta",
+          "params": {
+            "tolti": 30,
+            "oltre": 360
+          }
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "name": "uscita di servizio: il tempo fuori è lavoro, oltre 6 ore senza pausa si tolgono 30 minuti",
+      "day": "2026-11-04",
+      "marks": [
+        [
+          "in",
+          "08:00"
+        ],
+        [
+          "out",
+          "10:00",
+          "service"
+        ],
+        [
+          "in",
+          "12:00",
+          "service"
+        ],
+        [
+          "out",
+          "16:00"
+        ]
+      ],
+      "worked_min": 450,
+      "due_min": 480,
+      "balance_min": -30,
+      "pause_min": null,
+      "pause_counted_min": null,
+      "open": false,
+      "complete": true,
+      "adjustments": [
+        {
+          "code": "fuori_in_presenza",
+          "params": {
+            "ora": "10:00",
+            "durata": 120,
+            "causale": "service"
+          }
+        },
+        {
+          "code": "pausa_non_fatta",
+          "params": {
+            "tolti": 30,
+            "oltre": 360
+          }
+        }
+      ],
+      "anomalies": []
+    },
+    {
+      "name": "fuori per visita medica adesso: il tempo fuori non conta per le 6 ore",
+      "day": "2026-11-04",
+      "now": "15:00",
+      "marks": [
+        [
+          "in",
+          "08:00"
+        ],
+        [
+          "out",
+          "10:00",
+          "medical"
+        ]
+      ],
+      "worked_min": 420,
+      "due_min": 480,
+      "balance_min": null,
+      "pause_min": null,
+      "pause_counted_min": null,
+      "open": true,
+      "complete": false,
+      "adjustments": [
+        {
+          "code": "fuori_in_presenza",
+          "params": {
+            "ora": "10:00",
+            "durata": 300,
+            "causale": "medical"
+          }
+        },
+        {
+          "code": "pausa_non_dovuta",
+          "params": {
+            "lavoro": 120,
             "oltre": 360
           }
         }
