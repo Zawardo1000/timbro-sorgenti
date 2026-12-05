@@ -5,8 +5,15 @@ CSR) insieme al codice di associazione. Il server la firma con la CA intermedia 
 CLIENT_CA_CERT_FILE e CLIENT_CA_KEY_FILE, montati in sola lettura) e restituisce certificato e catena. La chiave
 privata non lascia mai il telefono: niente .p12, niente password, niente file da copiare a mano.
 
-nginx (timbro-api) si fida della radice di Timbro e accetta catene di profondità 2 (radice -> intermedia -> telefono).
+nginx (timbro-api) si fida della radice e accetta catene di profondità 2 (radice -> intermedia -> telefono).
 mTLS resta una barriera in più: token e firme restano obbligatori (CLAUDE.md).
+
+L'intermedia può essere EC (la prima CA di Timbro) o ML-DSA (Zawardo CA, la CA unica del server, post-quantistica:
+docs/PROGETTO.md §28, chiave in formato "solo seme" come la scrive zawardo-cert). Il certificato del telefono resta
+per la sua chiave EC P-256: il chip sicuro di Android non sa fare ML-DSA. ML-DSA firma senza un hash a parte.
+Con l'intermedia ML-DSA la catena restituita è il solo certificato del telefono: così l'app (Chiavi.installaCatenaTls)
+non deve leggere una chiave ML-DSA, che Android potrebbe non conoscere, e resta com'è; nginx ha l'intermedia nel suo
+file (ssl_client_certificate) e completa la catena da sé.
 
 Dal CSR conta solo la chiave pubblica (e la firma, che prova il possesso della chiave privata): soggetto, durata ed
 estensioni li decide il server.
@@ -19,12 +26,13 @@ from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, mldsa, rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from timbro.db import utcnow
 
 MAX_CSR_BYTES = 8000
+_CHIAVI_SENZA_HASH = (mldsa.MLDSA44PrivateKey, mldsa.MLDSA65PrivateKey, mldsa.MLDSA87PrivateKey)
 
 
 class EnrollError(ValueError):
@@ -40,7 +48,8 @@ def _ca(cert_file: str, key_file: str) -> tuple[x509.Certificate, object, str]:
     cert_pem = Path(cert_file).read_bytes()
     cert = x509.load_pem_x509_certificate(cert_pem)
     key = serialization.load_pem_private_key(Path(key_file).read_bytes(), password=None)
-    if cert.public_key().public_numbers() != key.public_key().public_numbers():
+    spki = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    if cert.public_key().public_bytes(*spki) != key.public_key().public_bytes(*spki):
         raise NotConfigured("la chiave della CA client non corrisponde al certificato")
     return cert, key, cert_pem.decode()
 
@@ -74,7 +83,8 @@ def parse_csr(csr_pem: str) -> x509.CertificateSigningRequest:
 
 
 def issue(csr: x509.CertificateSigningRequest, device_id: str, settings) -> tuple[str, str, str]:
-    """(certificato PEM, catena PEM fino all'intermedia, impronta SHA-256 del certificato)."""
+    """(certificato PEM, catena PEM fino all'intermedia, o solo il certificato con l'intermedia ML-DSA, impronta
+    SHA-256 del certificato)."""
     ca_cert, ca_key, ca_pem = load_ca(settings)
     now = utcnow()
     not_after = min(now + timedelta(days=settings.client_cert_days), ca_cert.not_valid_after_utc)
@@ -96,8 +106,9 @@ def issue(csr: x509.CertificateSigningRequest, device_id: str, settings) -> tupl
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]), critical=False)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(csr.public_key()), critical=False)
         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_cert.public_key()), critical=False)
-        .sign(ca_key, hashes.SHA256())
+        .sign(ca_key, None if isinstance(ca_key, _CHIAVI_SENZA_HASH) else hashes.SHA256())
     )
     der = cert.public_bytes(serialization.Encoding.DER)
     pem = cert.public_bytes(serialization.Encoding.PEM).decode()
-    return pem, pem + ca_pem, hashlib.sha256(der).hexdigest()
+    chain = pem if isinstance(ca_key, _CHIAVI_SENZA_HASH) else pem + ca_pem
+    return pem, chain, hashlib.sha256(der).hexdigest()
