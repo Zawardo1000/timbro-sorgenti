@@ -75,7 +75,9 @@ class Settings(BaseSettings):
     # montati in sola lettura; senza, /api/v1/enroll risponde 503
     client_ca_cert_file: Path | None = None
     client_ca_key_file: Path | None = None
-    client_cert_days: int = 730
+    # 10 anni (scelta dell'utente del 05/12/2026, come i client della Zawardo CA): il certificato del telefono cambia
+    # solo con il telefono (nuova associazione); mai oltre la scadenza dell'intermedia (enroll.issue)
+    client_cert_days: int = 3650
     # Invio delle mail di contestazione (timbro/mailer.py), per esempio Gmail con una password per le app:
     # SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_SECURITY=ssl. Senza SMTP_HOST le contestazioni creano solo il link.
     smtp_host: str = ""
