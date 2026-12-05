@@ -12,10 +12,15 @@
 # Python 3.14 e non 3.15 come bot_wa: a novembre 2026 pydantic-core (FastAPI) non ha ancora il pacchetto
 # cp315 per Linux aarch64.
 # Gira come utente non privilegiato "app" (uid/gid 10001), lo stesso che impone il server.
-FROM python:3.14-slim
+# PYTHON e VINCOLI li passa solo la ricostruzione della domenica sul server (fastapi-update): l'immagine Python
+# con l'impronta e le versioni esatte delle librerie ("nome==versione ...") provate dalla CI della notte (guida
+# §13). Senza, come sempre: l'ultima immagine del tag e le versioni di requirements.lock e requirements.txt.
+ARG PYTHON=python:3.14-slim
+FROM ${PYTHON}
 
 ARG APT_PACKAGES=""
 ARG PREPARE=""
+ARG VINCOLI=""
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -33,8 +38,9 @@ RUN apt-get update \
 
 COPY requirements.txt requirements.loc[k] /tmp/req/
 RUN python -m venv /opt/venv \
- && if [ -f /tmp/req/requirements.lock ]; then pip install -r /tmp/req/requirements.lock; fi \
- && pip install -r /tmp/req/requirements.txt \
+ && printf '%s\n' $VINCOLI > /tmp/req/vincoli.txt \
+ && if [ -f /tmp/req/requirements.lock ]; then pip install -c /tmp/req/vincoli.txt -r /tmp/req/requirements.lock; fi \
+ && pip install -c /tmp/req/vincoli.txt -r /tmp/req/requirements.txt \
  && pip check \
  && rm -rf /tmp/req \
  && if [ -n "$PREPARE" ]; then sh -c "$PREPARE"; fi
