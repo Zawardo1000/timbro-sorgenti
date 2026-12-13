@@ -1,0 +1,4 @@
+# per: python 3.12, x86_64-manylinux_2_39 (runner ubuntu-24.04 di rilascio.yml, Python di sistema)
+# Caricamento su Google Play (carica_su_play.py), nello stesso passo del segreto PLAY_SERVICE_ACCOUNT_JSON: per
+# questo versioni esatte e impronte in play.txt, rifatto ogni sabato dall'aggiornamento automatico (ci-comune).
+google-auth[requests]>=2.40,<3

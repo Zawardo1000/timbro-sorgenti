@@ -1,0 +1,4 @@
+# per: python 3.12, x86_64-manylinux_2_39 (runner ubuntu-24.04 di rilascio.yml, Python di sistema)
+# OpenTimestamps, la marca su Bitcoin dei file del rilascio. Versioni esatte e impronte in ots.txt: lo rifà ogni
+# sabato l'aggiornamento automatico (ci-comune, input altri_lock del ci.yml di timbro), non a mano.
+opentimestamps-client>=0.7,<0.8

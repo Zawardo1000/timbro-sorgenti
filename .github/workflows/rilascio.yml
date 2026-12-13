@@ -116,7 +116,7 @@ jobs:
           set -euo pipefail
           cat timbro/stamping/roots/accv*.pem > "$RUNNER_TEMP/accv.pem"
           cp timbro/stamping/roots/sectigo-q.pem "$RUNNER_TEMP/sectigo-q.pem"
-          python3 -m venv "$RUNNER_TEMP/ots" && "$RUNNER_TEMP/ots/bin/pip" install --quiet "opentimestamps-client>=0.7,<0.8"
+          python3 -m venv "$RUNNER_TEMP/ots" && "$RUNNER_TEMP/ots/bin/pip" install --quiet --require-hashes --only-binary :all: -r strumenti/ots.txt
           for f in attestare/*; do
             d=$(sha256sum "$f" | cut -d' ' -f1)
             nome=$(basename "$f")
@@ -193,5 +193,5 @@ jobs:
           SHORT: ${{ steps.v.outputs.short }}
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/play" && "$RUNNER_TEMP/play/bin/pip" install --quiet "google-auth[requests]>=2.40,<3"
+          python3 -m venv "$RUNNER_TEMP/play" && "$RUNNER_TEMP/play/bin/pip" install --quiet --require-hashes --only-binary :all: -r strumenti/play.txt
           "$RUNNER_TEMP/play/bin/python" strumenti/carica_su_play.py "attestare/timbro-0.1.$NUMERO.aab" "Timbro 0.1.$NUMERO ($SHORT)"
