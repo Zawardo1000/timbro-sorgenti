@@ -62,7 +62,7 @@ services:
 
   # Solo per il PC e la CI. Sul server il backend usa il Postgres condiviso (rete backend, DB e utente timbro).
   postgres:
-    image: postgres:18
+    image: postgres:19  # come sul server (dal 13/12/2026)
     container_name: timbro-postgres-dev
     environment:
       POSTGRES_USER: timbro
