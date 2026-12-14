@@ -1,7 +1,7 @@
 # Versioni allineate al progetto treni (C:\Workspace\treni), già collaudato con questa toolchain.
 [versions]
-agp = "9.3.2"
-kotlin = "2.2.10"   # imposta da AGP 9.3.2 (built-in Kotlin)
+agp = "9.5.3"
+kotlin = "2.4.21"   # AGP 9.5.3 porta la 2.2.10 (built-in Kotlin): ha CVE-2026-53914, corretta dalla 2.4.20
 composeBom = "2026.08.00"
 coreKtx = "1.19.0"
 activityCompose = "1.13.0"
@@ -11,12 +11,12 @@ serialization = "1.11.0"
 biometric = "1.1.0"   # ultima stabile (la 1.4 è ancora beta)
 fragment = "1.9.1"    # FragmentActivity per BiometricPrompt; rialza la vecchia che biometric si porta dietro
 coroutines = "1.11.0"
-ksp = "2.3.11"        # versionamento indipendente: compatibile con AGP 9 built-in Kotlin (come treni)
+ksp = "2.3.15"        # versionamento indipendente: compatibile con AGP 9 built-in Kotlin
 room = "2.8.4"
 okhttp = "5.5.0"
 camerax = "1.6.2"    # registrazione del video della timbratura (VideoCapture, senza audio)
 work = "2.12.0"      # invio della coda delle timbrature con il vincolo di rete
-bouncycastle = "1.79"  # solo nei test: verifica il CSR costruito a mano in :core
+bouncycastle = "1.87"  # solo nei test: verifica il CSR costruito a mano in :core (1.79 aveva 5 falle, una critica)
 junit = "4.13.2"
 
 [libraries]
