@@ -41,6 +41,8 @@ jobs:
 
       - name: Versione e cosa è cambiato
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}  # solo per leggere le release (gh release view)
         run: |
           set -euo pipefail
           commit=$(sed -n 's/^commit=//p' VERSIONE)
@@ -48,12 +50,26 @@ jobs:
           data=$(sed -n 's/^data=//p' VERSIONE)
           short=${commit:0:7}
           [ "timbro-$short" = "$TAG" ] || { echo "::error::il tag $TAG non corrisponde al commit di VERSIONE"; exit 1; }
-          # l'app si ricostruisce (e va su Google Play) solo se android/ è cambiata dalla release precedente
-          prev=$(git describe --tags --abbrev=0 --match 'timbro-*' "$TAG^" 2>/dev/null || true)
+          # l'app si ricostruisce (e va su Google Play) solo se android/ è cambiata dall'ultima release che ha l'app
+          # (le sue impronte), non dal tag precedente (dal 15/12/2026): quello può non avere la release, se il suo
+          # rilascio è stato annullato mentre un altro era in corso (GitHub tiene un solo rilascio in attesa: lo
+          # rilancia il server), o non avere l'app, e la modifica di android/ non arriverebbe mai su Google Play
+          con_app() { gh release view "$1" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx -- "$1-impronte-app.txt"; }
+          prev="" t=$TAG
+          for _ in $(seq 1 1000); do
+            t=$(git describe --tags --abbrev=0 --match 'timbro-*' "$t^" 2>/dev/null) || break
+            if con_app "$t"; then prev=$t; break; fi
+          done
           app=1
           if [ -n "$prev" ] && git diff --quiet "$prev" "$TAG" -- android/; then app=0; fi
+          # rilascio di un tag più vecchio di uno già rilasciato con l'app (rilancio di uno annullato): quell'app
+          # contiene già questa, e Google Play non accetta una versione più bassa
+          superata=""
+          for t in $(git tag --contains "$TAG" --list 'timbro-*'); do
+            if [ "$t" != "$TAG" ] && con_app "$t"; then superata=$t; app=0; break; fi
+          done
           { echo "commit=$commit"; echo "numero=$numero"; echo "data=$data"; echo "short=$short"
-            echo "app=$app"; echo "prev=$prev"; } >> "$GITHUB_OUTPUT"
+            echo "app=$app"; echo "prev=$prev"; echo "superata=$superata"; } >> "$GITHUB_OUTPUT"
           mkdir -p rilascio attestare
           git archive --format=tar.gz --prefix="timbro-$short/" -o "rilascio/timbro-$short-sorgenti.tar.gz" "$TAG"
           cp "rilascio/timbro-$short-sorgenti.tar.gz" attestare/
@@ -149,6 +165,7 @@ jobs:
           SHORT: ${{ steps.v.outputs.short }}
           APP: ${{ steps.v.outputs.app }}
           PREV: ${{ steps.v.outputs.prev }}
+          SUPERATA: ${{ steps.v.outputs.superata }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" > /dev/null 2>&1; then
@@ -171,6 +188,8 @@ jobs:
             if [ "$APP" = 1 ]; then
               echo "**App 0.1.$NUMERO**: costruita da questo flusso dai sorgenti del tag e caricata nel test interno di"
               echo "Google Play, che la firma con la propria chiave (Play App Signing). Impronte in \`timbro-$SHORT-impronte-app.txt\`."
+            elif [ -n "$SUPERATA" ]; then
+              echo "**App**: non costruita: c'è già quella della release più recente \`$SUPERATA\`, che contiene questa versione."
             else
               echo "**App**: non cambiata, resta quella della release \`$PREV\`."
             fi
