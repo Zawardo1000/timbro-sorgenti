@@ -576,7 +576,9 @@ def share_by_token(s: Session, token: str) -> ShareLink | None:
 
 
 def revoke_device(s: Session, device_id: str, keep_shares: bool = False) -> tuple[Device, int]:
-    """Revoca un telefono (token e chiavi) e, salvo keep_shares, i link che ha creato."""
+    """Revoca un telefono (token e chiavi) e, salvo keep_shares, i link che ha creato. Il certificato TLS resta valido
+    e nginx lo accetta ancora: da solo non apre niente, perché ogni richiesta vuole anche token e chiave
+    (app_api.get_device, device_by_token) e /enroll un codice monouso nuovo (docs/PROGETTO.md, "Telefono perso")."""
     d = s.get(Device, device_id)
     if d is None:
         raise ValueError("dispositivo inesistente")
